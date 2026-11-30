@@ -1,0 +1,2 @@
+# Los .sh se ejecutan dentro de Linux: con CRLF de Windows fallan ("bad interpreter").
+*.sh text eol=lf
