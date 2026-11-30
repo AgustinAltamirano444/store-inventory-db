@@ -1,0 +1,32 @@
+# Levanta PostgreSQL 18 y, en el primer arranque (volumen vacío), ejecuta run_all.sql.
+# Reconstruir desde cero:  docker compose down -v ; docker compose up -d
+services:
+  db:
+    image: postgres:18
+    container_name: kiosco-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kiosco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kiosco_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-kiosco}
+      TZ: America/Argentina/Buenos_Aires
+    ports:
+      # Solo localhost: una base de desarrollo no tiene por qué quedar expuesta en la red.
+      # 5433 para no chocar con un PostgreSQL local que ya use el 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql          # PG 18 monta aquí (no en .../data)
+      - ./:/kiosco:ro                       # el repo, solo lectura
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - ./backups:/backups                  # destino de scripts/backup.sh (fuera de git)
+    healthcheck:
+      # Por TCP (-h 127.0.0.1) y no por socket: durante la inicialización la
+      # imagen levanta un servidor TEMPORAL que solo escucha por socket. Un
+      # pg_isready por socket diría "healthy" mientras run_all.sql todavía
+      # está creando las tablas.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
